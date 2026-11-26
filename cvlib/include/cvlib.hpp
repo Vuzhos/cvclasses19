@@ -14,8 +14,9 @@ namespace cvlib
 /// \brief Split and merge algorithm for image segmentation
 /// \param image, in - input image
 /// \param stddev, in - threshold to treat regions as homogeneous
+/// \param merge_threshold, in - threshold for merging regions
 /// \return segmented image
-cv::Mat split_and_merge(const cv::Mat& image, double stddev);
+cv::Mat split_and_merge(const cv::Mat& image, double stddev, double merge_threshold);
 
 /// \brief Segment texuture on passed image according to sample in ROI
 /// \param image, in - input image
@@ -29,10 +30,15 @@ class motion_segmentation : public cv::BackgroundSubtractor
 {
     public:
     /// \brief ctor
-    motion_segmentation();
+    motion_segmentation() = default;
 
     /// \see cv::BackgroundSubtractor::apply
     void apply(cv::InputArray image, cv::OutputArray fgmask, double learningRate = -1) override;
+
+    void apply(cv::InputArray image, cv::InputArray knownForegroundMask, cv::OutputArray fgmask, double learningRate = -1) override
+    {
+        apply(image, fgmask, learningRate);
+    }
 
     /// \see cv::BackgroundSubtractor::BackgroundSubtractor
     void getBackgroundImage(cv::OutputArray backgroundImage) const override
@@ -40,8 +46,14 @@ class motion_segmentation : public cv::BackgroundSubtractor
         backgroundImage.assign(bg_model_);
     }
 
+    void setThreshold(int threshold)
+    {
+        threshold_ = threshold;
+    }
+
     private:
     cv::Mat bg_model_;
+    int threshold_ = 50;
 };
 
 /// \brief FAST corner detection algorithm
