@@ -33,7 +33,7 @@ class motion_segmentation : public cv::BackgroundSubtractor
     motion_segmentation() = default;
 
     /// \see cv::BackgroundSubtractor::apply
-    void apply(cv::InputArray image, cv::OutputArray fgmask, double learningRate = -1) override;
+    void apply(cv::InputArray image, cv::OutputArray fgmask, double learningRate = 0.01) override;
 
     void apply(cv::InputArray image, cv::InputArray knownForegroundMask, cv::OutputArray fgmask, double learningRate = -1) override
     {
