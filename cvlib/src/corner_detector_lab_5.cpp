@@ -25,17 +25,13 @@ void corner_detector_fast::detect(cv::InputArray image, CV_OUT std::vector<cv::K
     keypoints.clear();
     cv::Mat gray = image.getMat();
     cv::cvtColor(gray, gray, cv::COLOR_BGR2GRAY);
-    const cv::Mat selected = mask.getMat();
 
     const int threshold = 20, arc_length = 9;
     for (int y = 3; y < gray.rows - 3; ++y)
     {
         const uchar* row = gray.ptr<uchar>(y);
-        const uchar* mask_row = selected.empty() ? nullptr : selected.ptr<uchar>(y);
         for (int x = 3; x < gray.cols - 3; ++x)
         {
-            if (mask_row && !mask_row[x])
-                continue;
             const int low = row[x] - threshold, high = row[x] + threshold;
             int bright = 0, dark = 0;
             for (int i = 0; i < 16; i += 4)
@@ -67,21 +63,43 @@ void corner_detector_fast::compute(cv::InputArray image, std::vector<cv::KeyPoin
 {
     cv::Mat gray = image.getMat();
     cv::cvtColor(gray, gray, cv::COLOR_BGR2GRAY);
-    cv::KeyPointsFilter::runByImageBorder(keypoints, gray.size(), 3);
 
-    const int desc_length = 8;
+    const int radius = 15, desc_length = 32;
+    cv::KeyPointsFilter::runByImageBorder(keypoints, gray.size(), radius);
+    cv::Mat smoothed;
+    cv::GaussianBlur(gray, smoothed, cv::Size(5, 5), 1.0);
+    gray = smoothed;
+
+    std::array<cv::Point, 512> pattern;
+    cv::RNG rng(1);
+
+    for (int bit = 0; bit < 256; ++bit)
+    {
+        cv::Point& a = pattern[2 * bit];
+        cv::Point& b = pattern[2 * bit + 1];
+
+        a.x = rng.uniform(-radius, radius+1);
+        a.y = rng.uniform(-radius, radius+1);
+
+        do
+        {
+            b.x = rng.uniform(-radius, radius+1);
+            b.y = rng.uniform(-radius, radius+1);
+        } while (a == b);
+    }
+
     descriptors.create(static_cast<int>(keypoints.size()), desc_length, CV_8U);
     auto desc_mat = descriptors.getMat();
     desc_mat.setTo(0);
 
     for (size_t i = 0; i < keypoints.size(); ++i)
     {
-        const int x = static_cast<int>(keypoints[i].pt.x), y = static_cast<int>(keypoints[i].pt.y);
+        const int x = cvRound(keypoints[i].pt.x), y = cvRound(keypoints[i].pt.y);
         uchar* ptr = desc_mat.ptr<uchar>(static_cast<int>(i));
-        for (int bit = 0; bit < 64; ++bit)
+        for (int bit = 0; bit < 256; ++bit)
         {
-            const cv::Point& a = circle[bit % 16];
-            const cv::Point& b = circle[(bit % 16 + bit / 16 + 1) % 16];
+            const cv::Point& a = pattern[2 * bit];
+            const cv::Point& b = pattern[2 * bit + 1];
             if (gray.ptr<uchar>(y + a.y)[x + a.x] < gray.ptr<uchar>(y + b.y)[x + b.x])
                 ptr[bit / 8] |= static_cast<uchar>(1u << (bit % 8));
         }
