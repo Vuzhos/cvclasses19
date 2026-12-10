@@ -61,20 +61,47 @@ void corner_detector_fast::detect(cv::InputArray image, CV_OUT std::vector<cv::K
 
 void corner_detector_fast::compute(cv::InputArray image, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors)
 {
-    std::srand(unsigned(std::time(0))); // \todo remove me
-    // \todo implement any binary descriptor
-    const int desc_length = 2;
-    descriptors.create(static_cast<int>(keypoints.size()), desc_length, CV_32S);
+    cv::Mat gray = image.getMat();
+    cv::cvtColor(gray, gray, cv::COLOR_BGR2GRAY);
+
+    const int radius = 15, desc_length = 32;
+    cv::KeyPointsFilter::runByImageBorder(keypoints, gray.size(), radius);
+    cv::Mat smoothed;
+    cv::GaussianBlur(gray, smoothed, cv::Size(5, 5), 1.0);
+    gray = smoothed;
+
+    std::array<cv::Point, 512> pattern;
+    cv::RNG rng(1);
+
+    for (int bit = 0; bit < 256; ++bit)
+    {
+        cv::Point& a = pattern[2 * bit];
+        cv::Point& b = pattern[2 * bit + 1];
+
+        a.x = rng.uniform(-radius, radius+1);
+        a.y = rng.uniform(-radius, radius+1);
+
+        do
+        {
+            b.x = rng.uniform(-radius, radius+1);
+            b.y = rng.uniform(-radius, radius+1);
+        } while (a == b);
+    }
+
+    descriptors.create(static_cast<int>(keypoints.size()), desc_length, CV_8U);
     auto desc_mat = descriptors.getMat();
     desc_mat.setTo(0);
 
-    int* ptr = reinterpret_cast<int*>(desc_mat.ptr());
-    for (const auto& pt : keypoints)
+    for (size_t i = 0; i < keypoints.size(); ++i)
     {
-        for (int i = 0; i < desc_length; ++i)
+        const int x = cvRound(keypoints[i].pt.x), y = cvRound(keypoints[i].pt.y);
+        uchar* ptr = desc_mat.ptr<uchar>(static_cast<int>(i));
+        for (int bit = 0; bit < 256; ++bit)
         {
-            *ptr = std::rand();
-            ++ptr;
+            const cv::Point& a = pattern[2 * bit];
+            const cv::Point& b = pattern[2 * bit + 1];
+            if (gray.ptr<uchar>(y + a.y)[x + a.x] < gray.ptr<uchar>(y + b.y)[x + b.x])
+                ptr[bit / 8] |= static_cast<uchar>(1u << (bit % 8));
         }
     }
 }
@@ -82,6 +109,7 @@ void corner_detector_fast::compute(cv::InputArray image, std::vector<cv::KeyPoin
 void corner_detector_fast::detectAndCompute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints,
                                             cv::OutputArray descriptors, bool useProvidedKeypoints)
 {
-    // \todo implement me
+    detect(image, keypoints, mask);
+    compute(image, keypoints, descriptors);
 }
 } // namespace cvlib
