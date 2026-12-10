@@ -34,7 +34,7 @@ def compare_descriptors(filename):
   for key, val in hist_data.items():
     val = (val - np.min(val))/np.ptp(val)
     bins = np.linspace(min(val), max(val), 50)
-    plt.hist(val, alpha=0.5, label=key)
+    plt.hist(val, alpha=0.5, label=key, bins=bins)
 
   plt.legend()
   plt.show()
