@@ -35,7 +35,7 @@ class motion_segmentation : public cv::BackgroundSubtractor
     /// \see cv::BackgroundSubtractor::apply
     void apply(cv::InputArray image, cv::OutputArray fgmask, double learningRate = 0.01) override;
 
-    void apply(cv::InputArray image, cv::InputArray knownForegroundMask, cv::OutputArray fgmask, double learningRate = -1) override
+    void apply(cv::InputArray image, cv::InputArray knownForegroundMask, cv::OutputArray fgmask, double learningRate = -1)
     {
         apply(image, fgmask, learningRate);
     }
@@ -128,7 +128,15 @@ class descriptor_matcher : public cv::DescriptorMatcher
 /// \brief Stitcher for merging images into big one
 class Stitcher
 {
-    /// \todo design and implement
+    public:
+    // Accept an 8-bit BGR frame. On failure the panorama stays unchanged.
+    bool addFrame(const cv::Mat& frame);
+    const cv::Mat& panorama() const { return pano_; }
+
+    private:
+    cv::Mat pano_, mask_;
+    cv::Mat lastDescriptors_, lastToPano_;
+    std::vector<cv::KeyPoint> lastPoints_;
 };
 } // namespace cvlib
 
