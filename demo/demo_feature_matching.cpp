@@ -21,8 +21,13 @@ int demo_feature_matching(int argc, char* argv[])
     cv::namedWindow(main_wnd);
     cv::namedWindow(demo_wnd);
 
-    auto detector = cv::AKAZE::create(); // \todo use your detector from cvlib
-    auto matcher = cvlib::descriptor_matcher(1.2f); //\todo add trackbar to demo_wnd to tune ratio value
+    auto detector = cvlib::corner_detector_fast::create();
+    cvlib::descriptor_matcher matcher;
+
+    cv::createTrackbar("RSSD 1 + %", demo_wnd, nullptr, 200);
+    cv::setTrackbarPos("RSSD 1 + %", demo_wnd, 20);
+    cv::createTrackbar("SSD", demo_wnd, nullptr, 256);
+    cv::setTrackbarPos("SSD", demo_wnd, 100);
 
     /// \brief helper struct for tidy code
     struct img_features
@@ -42,7 +47,8 @@ int demo_feature_matching(int argc, char* argv[])
     int pressed_key = 0;
     while (pressed_key != 27) // ESC
     {
-        cap >> test.img;
+        if (!cap.read(test.img))
+            break;
 
         detector->detect(test.img, test.corners);
         cv::drawKeypoints(test.img, test.corners, main_frame);
@@ -55,15 +61,24 @@ int demo_feature_matching(int argc, char* argv[])
             detector->detectAndCompute(ref.img, cv::Mat(), ref.corners, ref.descriptors);
         }
 
-        if (ref.corners.empty())
-        {
+        if (ref.img.empty())
             continue;
-        }
 
         detector->compute(test.img, test.corners, test.descriptors);
-        //\todo add trackbar to demo_wnd to tune threshold value
-        matcher.radiusMatch(test.descriptors, ref.descriptors, pairs, 100.0f);
-        cv::drawMatches(test.img, test.corners, ref.img, ref.corners, pairs, demo_frame);
+        const float ratio = 1.f + cv::getTrackbarPos("RSSD 1 + %", demo_wnd) / 100.f;
+        const int threshold = cv::getTrackbarPos("SSD", demo_wnd);
+        matcher.set_ratio(ratio);
+
+        pairs.clear();
+        if (!test.descriptors.empty() && !ref.descriptors.empty())
+        {
+            // OpenCV requires a positive radius. Distances are integers here.
+            const float radius = threshold == 0 ? 0.5f : static_cast<float>(threshold);
+            matcher.radiusMatch(test.descriptors, ref.descriptors, pairs, radius);
+        }
+        cv::drawMatches(test.img, test.corners, ref.img, ref.corners, pairs, demo_frame,
+                        cv::Scalar::all(-1), cv::Scalar::all(-1), std::vector<std::vector<char>>(),
+                        cv::DrawMatchesFlags::NOT_DRAW_SINGLE_POINTS);
 
         utils::put_fps_text(demo_frame, fps);
         cv::imshow(demo_wnd, demo_frame);

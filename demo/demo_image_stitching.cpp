@@ -1,16 +1,40 @@
-/* Demo application for Computer Vision Library.
- * @file
- * @date 2018-11-25
- * @author Anonymous
- */
-
 #include <cvlib.hpp>
-#include <opencv2/opencv.hpp>
+#include <iostream>
 
-#include "utils.hpp"
-
-int demo_image_stitching(int argc, char* argv[])
+int demo_image_stitching(int, char*[])
 {
-    // \todo implenent demo
+    cv::VideoCapture camera(0);
+    if (!camera.isOpened())
+    {
+        std::cerr << "Cannot open camera\n";
+        return -1;
+    }
+
+    cvlib::Stitcher stitcher;
+    cv::Mat frame;
+    cv::namedWindow("Camera");
+    std::cout << "Space: add frame | Esc: exit\n";
+    while (camera.read(frame))
+    {
+        cv::imshow("Camera", frame);
+        const int key = cv::waitKey(20);
+        if (key == 27)
+            break;
+        if (key != ' ')
+            continue;
+
+        if (!stitcher.addFrame(frame))
+        {
+            std::cout << "Frame rejected. Try more overlap and more detail.\n";
+            continue;
+        }
+
+        cv::namedWindow("Panorama", cv::WINDOW_NORMAL);
+        cv::imshow("Panorama", stitcher.panorama());
+    }
+
+    cv::destroyWindow("Camera");
+    if (!stitcher.panorama().empty())
+        cv::destroyWindow("Panorama");
     return 0;
 }
